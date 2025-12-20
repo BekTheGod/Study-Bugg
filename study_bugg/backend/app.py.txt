@@ -1,0 +1,52 @@
+from flask import Flask, request, jsonify, send_file
+from PyPDF2 import PdfReader
+from io import BytesIO
+import zipfile
+
+app = Flask(__name__)
+
+# Helper: extract text from PDF
+def extract_text(file):
+    if file.filename.endswith('.pdf'):
+        reader = PdfReader(file)
+        text = ''
+        for page in reader.pages:
+            text += page.extract_text() + '\n'
+        return text
+    else:  # assume .txt
+        return file.read().decode('utf-8')
+
+# Endpoint: upload file and return dummy AI content
+@app.route('/upload', methods=['POST'])
+def upload_file():
+    file = request.files.get('file')
+    if not file:
+        return jsonify({'error': 'No file uploaded'}), 400
+
+    text = extract_text(file)
+
+    # Placeholder AI outputs
+    flashcards = [{'question': 'What is AI?', 'answer': 'Artificial Intelligence'}]
+    quiz = [{'question': 'What does AI stand for?', 'choices': ['Artificial Intelligence', 'Auto Input'], 'answer': 'Artificial Intelligence'}]
+    study_guide = 'This is a short summary of the uploaded text.'
+
+    return jsonify({
+        'flashcards': flashcards,
+        'quiz': quiz,
+        'study_guide': study_guide
+    })
+
+# Endpoint: download outputs as zip
+@app.route('/download_zip', methods=['POST'])
+def download_zip():
+    data = request.json
+    memory_file = BytesIO()
+    with zipfile.ZipFile(memory_file, 'w') as zf:
+        zf.writestr("flashcards.txt", str(data.get('flashcards', '')))
+        zf.writestr("quiz.txt", str(data.get('quiz', '')))
+        zf.writestr("study_guide.txt", str(data.get('study_guide', '')))
+    memory_file.seek(0)
+    return send_file(memory_file, attachment_filename='study_bugg_output.zip', as_attachment=True)
+
+if __name__ == '__main__':
+    app.run(debug=True)
